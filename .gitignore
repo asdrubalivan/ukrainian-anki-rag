@@ -22,6 +22,7 @@ venv/
 data/index.duckdb
 data/index.duckdb.wal
 data/tatoeba_uk_en.tsv
+data/.tatoeba_cache/
 output/*
 !output/.gitkeep
 
