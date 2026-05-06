@@ -1,0 +1,51 @@
+[project]
+name = "ukrainian-anki-rag"
+version = "0.1.0"
+description = "RAG-powered Anki card generator for Ukrainian language learning"
+requires-python = ">=3.12"
+dependencies = [
+    "llama-index-core>=0.12",
+    "llama-index-vector-stores-duckdb",
+    "llama-index-embeddings-openai",
+    "llama-index-llms-anthropic",
+    "anki",
+    "duckdb",
+    "pandas",
+    "pydantic>=2",
+    "pydantic-settings",
+    "dishka>=1.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "jupyter",
+    "pytest",
+    "pytest-mock",
+    "ruff",
+    "mypy",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
