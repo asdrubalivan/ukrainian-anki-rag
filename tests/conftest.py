@@ -1,13 +1,21 @@
-"""Test helpers: mock providers and shared fixtures."""
+"""Shared pytest fixtures and mock providers."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
 from anki.collection import Collection
 from dishka import Provider, Scope, provide
+from llama_index.core.embeddings import BaseEmbedding
+from llama_index.core.embeddings.mock_embed_model import MockEmbedding
 
 from src.config import Config
+
+
+# ----------------------------- Anki helpers -----------------------------
 
 
 def make_fake_card(
@@ -82,3 +90,34 @@ class MockAnkiProvider(Provider):
     @provide(scope=Scope.APP)
     def config(self) -> Config:
         return Config()
+
+
+# ----------------------------- Index helpers ----------------------------
+
+
+@pytest.fixture
+def tmp_data_dir(tmp_path: Path) -> Iterator[Path]:
+    """A clean, per-test data directory."""
+    d = tmp_path / "data"
+    d.mkdir(parents=True, exist_ok=True)
+    yield d
+
+
+@pytest.fixture
+def mock_config(tmp_data_dir: Path) -> Config:
+    """Config pointing at a tmp data dir with a small embedding dimension.
+
+    A tiny ``embedding_dim`` keeps DuckDB schema fast and the in-memory
+    ``MockEmbedding`` cheap.
+    """
+    return Config(
+        data_dir=tmp_data_dir,
+        openai_api_key="sk-test-not-used",
+        embedding_dim=4,
+    )
+
+
+@pytest.fixture
+def mock_embed_model(mock_config: Config) -> BaseEmbedding:
+    """Deterministic local embedding model — no network calls."""
+    return MockEmbedding(embed_dim=mock_config.embedding_dim)
