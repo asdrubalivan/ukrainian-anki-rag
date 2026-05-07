@@ -1,10 +1,10 @@
-"""GrammarTargetStrategy — no retrieval, Claude generates directly.
+"""GrammarTargetStrategy — no retrieval, the LLM generates directly.
 
 For card needs that target a specific grammar pattern (e.g. "instrumental
 case"), retrieving similar cards from your collection rarely helps:
 the LLM has stronger priors on grammar generation than your corpus does
 on grammar coverage. So this strategy returns an empty-result retriever;
-the matching ClaudeDirect generator does the work.
+the matching `OpenAIDirect` generator does the work.
 """
 
 from __future__ import annotations

@@ -7,7 +7,7 @@ dependencies = [
     "llama-index-core>=0.12",
     "llama-index-vector-stores-duckdb",
     "llama-index-embeddings-openai",
-    "llama-index-llms-anthropic",
+    "openai>=1.50",
     "anki",
     "duckdb",
     "pandas",

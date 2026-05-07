@@ -20,7 +20,6 @@ uv pip install -e ".[dev]"
 
 # 3. Set credentials
 export OPENAI_API_KEY=sk-...
-export ANTHROPIC_API_KEY=sk-ant-...
 
 # 4. (Optional) Pull the Tatoeba corpus
 python scripts/fetch_tatoeba.py

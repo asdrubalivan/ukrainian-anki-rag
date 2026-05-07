@@ -11,8 +11,8 @@ when_to_use:
 
 A Python skill that wraps the user's Ukrainian Anki collection plus the
 Tatoeba UK-EN corpus into a LlamaIndex-powered RAG pipeline. It surfaces
-struggling cards, generates new cards (via Claude), writes a TSV ready for
-Anki import, and back-tags source notes.
+struggling cards, generates new cards (via OpenAI `gpt-4o-mini`), writes
+a TSV ready for Anki import, and back-tags source notes.
 
 ## Pre-flight checks
 
@@ -22,8 +22,8 @@ Before doing anything that opens the collection:
    lock; the Python `anki` module will raise if it is open.
 2. The project virtualenv exists at `.venv` (re-create with `uv venv` and
    `uv pip install -e ".[dev]"` if missing).
-3. `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` are set in `.env` or the
-   environment.
+3. `OPENAI_API_KEY` is set in `.env` or the environment (powers both
+   embeddings and chat generation).
 
 ## Entry points
 
@@ -51,11 +51,13 @@ python scripts/generate_cards.py --need prereq --query "noun cases" --count 4 --
 
 `--need` dispatches to the matching strategy + generator pair:
 
-| `--need`  | Strategy                | Generator       |
-| --------- | ----------------------- | --------------- |
-| `grammar` | `GrammarTargetStrategy` | `ClaudeDirect`  |
-| `vocab`   | `VocabContextStrategy`  | `CorpusAdapt`   |
-| `prereq`  | `PrerequisiteStrategy`  | `PatternModeled`|
+| `--need`  | Strategy                | Generator              |
+| --------- | ----------------------- | ---------------------- |
+| `grammar` | `GrammarTargetStrategy` | `OpenAIDirect`         |
+| `vocab`   | `VocabContextStrategy`  | `OpenAICorpusAdapt`    |
+| `prereq`  | `PrerequisiteStrategy`  | `OpenAIPatternModeled` |
+
+All generators target OpenAI `gpt-4o-mini` by default (`Config.llm_model`).
 
 ## How the architecture is laid out
 
@@ -87,9 +89,8 @@ ruff check . && ruff format .
 - Anki must be closed before any script that touches the collection.
 - `col.save()` is deprecated in modern Anki — autosave is the default; we
   call it inside try/except for backward compat.
-- Generators are no-ops when `ANTHROPIC_API_KEY` is unset. Useful for
-  indexing-only flows; surprising if you forget to set it before
-  generation.
+- Generators are no-ops when `OPENAI_API_KEY` is unset. The same key
+  powers embeddings, so indexing fails first if you forget it.
 - `find_cards("")` returns every card; deck filter is
   `find_cards('deck:"Default"')`.
 - The cost guard in `build_index.py` aborts on dry estimates over

@@ -51,7 +51,7 @@ def main() -> int:
 
     if not drafts:
         print(
-            "No drafts produced. Check ANTHROPIC_API_KEY is set and the "
+            "No drafts produced. Check OPENAI_API_KEY is set and the "
             "indices have been built (scripts/build_index.py).",
             file=sys.stderr,
         )

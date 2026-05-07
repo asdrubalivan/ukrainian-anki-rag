@@ -36,8 +36,8 @@ Open–Closed Principle (OCP) it is built around.
 ├──────────────────────────────────────────────────────────────┤
 │ StrategiesProvider, GeneratorsProvider     Scope.REQUEST     │
 │   GrammarTargetStrategy, VocabContextStrategy,               │
-│   PrerequisiteStrategy, ClaudeDirect, CorpusAdapt,           │
-│   PatternModeled                                             │
+│   PrerequisiteStrategy, OpenAIDirect, OpenAICorpusAdapt,     │
+│   OpenAIPatternModeled                                       │
 ├──────────────────────────────────────────────────────────────┤
 │ IndexProvider                              Scope.APP         │
 │   OpenAIEmbedding, CardsIndex, CorpusIndex                   │
@@ -129,7 +129,7 @@ output/<ts>.csv                  collection.anki2 (tags only)
 ## Scopes explained
 
 - `Scope.APP` — created once per container, lives for the whole process.
-  Used for: `Config`, `OpenAIEmbedding`, `Anthropic` client, `Collection`,
+  Used for: `Config`, `OpenAIEmbedding`, `openai.OpenAI` client, `Collection`,
   `CardsIndex`, `CorpusIndex`, all `Source` implementations, all
   `TransformComponent` instances, all `IngestionPipeline`s. These are
   expensive to build and stateless from a per-request perspective.

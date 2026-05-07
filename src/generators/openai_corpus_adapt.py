@@ -1,23 +1,22 @@
-"""CorpusAdapt — adapt retrieved sentences (cards + Tatoeba) into new cards.
+"""OpenAICorpusAdapt — adapt retrieved sentences (cards + Tatoeba) into new cards.
 
 Used by VocabContextStrategy. The retriever returns up to fused_k nodes,
-which we pass to Claude as exemplars. Claude rewrites them as fresh
+which we pass to OpenAI as exemplars. The model rewrites them as fresh
 Ukrainian/English Anki cards while avoiding duplicating existing cards.
 """
 
 from __future__ import annotations
 
-import json
-import re
 from typing import Any, Protocol
 
 from llama_index.core.schema import NodeWithScore
 
+from src.generators.openai_direct import _extract_text, _parse_drafts
 from src.needs import CardDraft, CardNeed
 
 
 class _LLMClient(Protocol):
-    messages: Any
+    chat: Any
 
 
 PROMPT_TEMPLATE = """You generate Ukrainian Anki cards for a learner.
@@ -32,19 +31,24 @@ Below are existing exemplars (some are the user's current cards, others come fro
 Existing exemplars:
 {exemplars}
 
-Output exactly {n} cards as a JSON array. Each entry:
+Output a JSON object with a single key "cards" whose value is an array of exactly {n} entries:
 {{"front": "<Ukrainian sentence>", "back": "<English translation + one-line note>", "tags": ["<tag>"]}}
-Output ONLY the JSON array."""
+Output ONLY valid JSON."""
+
+_SYSTEM = (
+    "You return only a JSON object with key 'cards' whose value is an array of card objects. "
+    "No prose, no markdown."
+)
 
 
-class CorpusAdapt:
+class OpenAICorpusAdapt:
     kind: str = "vocab"
 
     def __init__(
         self,
         llm: _LLMClient | None,
         *,
-        model: str = "claude-opus-4-7",
+        model: str = "gpt-4o-mini",
         max_tokens: int = 4096,
     ) -> None:
         self._llm = llm
@@ -60,10 +64,14 @@ class CorpusAdapt:
             n=need.target_count,
             exemplars=exemplars,
         )
-        response = self._llm.messages.create(
+        response = self._llm.chat.completions.create(
             model=self._model,
             max_tokens=self._max_tokens,
-            messages=[{"role": "user", "content": prompt}],
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": _SYSTEM},
+                {"role": "user", "content": prompt},
+            ],
         )
         text = _extract_text(response)
         return _parse_drafts(text, source_kind=self.kind)
@@ -80,37 +88,3 @@ def _format_exemplars(nodes: list[NodeWithScore]) -> str:
         )
         lines.append(f"- [{ns}] {text}")
     return "\n".join(lines) if lines else "(none)"
-
-
-def _extract_text(response: Any) -> str:
-    blocks = getattr(response, "content", []) or []
-    parts: list[str] = []
-    for b in blocks:
-        text = getattr(b, "text", None)
-        if isinstance(text, str):
-            parts.append(text)
-    return "\n".join(parts)
-
-
-def _parse_drafts(text: str, *, source_kind: str) -> list[CardDraft]:
-    match = re.search(r"\[.*\]", text, re.DOTALL)
-    if not match:
-        return []
-    try:
-        data = json.loads(match.group(0))
-    except json.JSONDecodeError:
-        return []
-    if not isinstance(data, list):
-        return []
-    drafts: list[CardDraft] = []
-    for entry in data:
-        if not isinstance(entry, dict):
-            continue
-        front = str(entry.get("front", "")).strip()
-        back = str(entry.get("back", "")).strip()
-        if not front or not back:
-            continue
-        raw_tags = entry.get("tags", [])
-        tags = [str(t) for t in raw_tags if isinstance(t, str)]
-        drafts.append(CardDraft(front=front, back=back, tags=tags, source_kind=source_kind))
-    return drafts

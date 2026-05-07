@@ -1,4 +1,4 @@
-"""ClaudeDirect — Claude generates cards from scratch (no retrieval context).
+"""OpenAIDirect — generate cards from scratch (no retrieval context).
 
 Used by GrammarTargetStrategy. The LLM has stronger priors on grammar
 patterns than your card collection does, so the prompt explains the
@@ -17,33 +17,38 @@ from src.needs import CardDraft, CardNeed
 
 
 class _LLMClient(Protocol):
-    """Anything with `messages.create(...)` — duck-types `anthropic.Anthropic`."""
+    """Anything with `chat.completions.create(...)` — duck-types `openai.OpenAI`."""
 
-    messages: Any
+    chat: Any
 
 
 PROMPT_TEMPLATE = """You generate Ukrainian Anki cards for a learner.
 
 Target: {query}
 
-Produce exactly {n} cards as a JSON array. Each entry must be:
+Produce exactly {n} cards. Output a JSON object with a single key "cards" whose value is an array. Each entry must be:
 {{"front": "<Ukrainian prompt or sentence>", "back": "<English translation + brief grammar note>", "tags": ["<short_tag>", ...]}}
 
 Constraints:
 - Cards must directly exemplify the target.
 - Front in Ukrainian; back in English with a one-line grammar note.
 - 1-3 tags per card, snake_case, no spaces.
-- Output ONLY the JSON array, no prose."""
+- Output ONLY valid JSON, no prose."""
+
+_SYSTEM = (
+    "You return only a JSON object with key 'cards' whose value is an array of card objects. "
+    "No prose, no markdown."
+)
 
 
-class ClaudeDirect:
+class OpenAIDirect:
     kind: str = "grammar"
 
     def __init__(
         self,
         llm: _LLMClient | None,
         *,
-        model: str = "claude-opus-4-7",
+        model: str = "gpt-4o-mini",
         max_tokens: int = 4096,
     ) -> None:
         self._llm = llm
@@ -54,37 +59,56 @@ class ClaudeDirect:
         if self._llm is None:
             return []
         prompt = PROMPT_TEMPLATE.format(query=need.query, n=need.target_count)
-        response = self._llm.messages.create(
+        response = self._llm.chat.completions.create(
             model=self._model,
             max_tokens=self._max_tokens,
-            messages=[{"role": "user", "content": prompt}],
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": _SYSTEM},
+                {"role": "user", "content": prompt},
+            ],
         )
         text = _extract_text(response)
         return _parse_drafts(text, source_kind=self.kind)
 
 
 def _extract_text(response: Any) -> str:
-    blocks = getattr(response, "content", []) or []
-    parts: list[str] = []
-    for b in blocks:
-        text = getattr(b, "text", None)
-        if isinstance(text, str):
-            parts.append(text)
-    return "\n".join(parts)
+    try:
+        choice = response.choices[0]
+    except (AttributeError, IndexError, TypeError):
+        return ""
+    msg = getattr(choice, "message", None)
+    if msg is None and isinstance(choice, dict):
+        msg = choice.get("message")
+    content = getattr(msg, "content", None)
+    if content is None and isinstance(msg, dict):
+        content = msg.get("content")
+    return content or ""
 
 
 def _parse_drafts(text: str, *, source_kind: str) -> list[CardDraft]:
-    match = re.search(r"\[.*\]", text, re.DOTALL)
-    if not match:
+    if not text:
         return []
     try:
-        data = json.loads(match.group(0))
+        data: Any = json.loads(text)
     except json.JSONDecodeError:
+        match = re.search(r"\[.*\]", text, re.DOTALL)
+        if not match:
+            return []
+        try:
+            data = json.loads(match.group(0))
+        except json.JSONDecodeError:
+            return []
+
+    if isinstance(data, dict):
+        entries = data.get("cards")
+    else:
+        entries = data
+    if not isinstance(entries, list):
         return []
+
     drafts: list[CardDraft] = []
-    if not isinstance(data, list):
-        return []
-    for entry in data:
+    for entry in entries:
         if not isinstance(entry, dict):
             continue
         front = str(entry.get("front", "")).strip()

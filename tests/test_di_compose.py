@@ -38,7 +38,6 @@ class _TestRootProvider(Provider):
             data_dir=self._data_dir,
             embedding_dim=4,
             openai_api_key="x",
-            anthropic_api_key=None,
         )
 
     @provide(scope=Scope.APP)

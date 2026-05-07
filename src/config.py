@@ -30,7 +30,7 @@ class Config(BaseSettings):
     embedding_model: str = Field(default="text-embedding-3-small")
     embedding_dim: int = Field(default=1536)
 
-    llm_model: str = Field(default="claude-opus-4-7")
+    llm_model: str = Field(default="gpt-4o-mini")
     llm_max_tokens: int = Field(default=4096)
 
     cost_guard_threshold_usd: float = Field(
@@ -39,7 +39,6 @@ class Config(BaseSettings):
     )
 
     openai_api_key: str | None = Field(default=None)
-    anthropic_api_key: str | None = Field(default=None)
 
     @property
     def duckdb_path(self) -> Path:

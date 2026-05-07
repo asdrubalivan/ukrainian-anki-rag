@@ -1,4 +1,4 @@
-"""Tests for PatternAnnotate (mocked Anthropic client)."""
+"""Tests for PatternAnnotate (mocked OpenAI client)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from llama_index.core.schema import Document
 from src.transforms.pattern_annotate import PatternAnnotate
 
 
-class _FakeMessages:
+class _FakeCompletions:
     def __init__(self, payload: str) -> None:
         self.payload = payload
         self.calls: list[dict[str, Any]] = []
@@ -18,13 +18,18 @@ class _FakeMessages:
     def create(self, **kwargs: Any) -> Any:
         self.calls.append(kwargs)
         return SimpleNamespace(
-            content=[SimpleNamespace(text=self.payload)]
+            choices=[SimpleNamespace(message=SimpleNamespace(content=self.payload))]
         )
+
+
+class _FakeChat:
+    def __init__(self, payload: str) -> None:
+        self.completions = _FakeCompletions(payload)
 
 
 class _FakeClient:
     def __init__(self, payload: str) -> None:
-        self.messages = _FakeMessages(payload)
+        self.chat = _FakeChat(payload)
 
 
 def test_noop_when_client_is_none() -> None:
@@ -35,7 +40,8 @@ def test_noop_when_client_is_none() -> None:
 
 
 def test_annotates_with_parsed_patterns() -> None:
-    client = _FakeClient('["accusative_case", "verb_imperfective"]')
+    payload = '{"patterns": ["accusative_case", "verb_imperfective"]}'
+    client = _FakeClient(payload)
     transform = PatternAnnotate(llm=client)
     doc = Document(text="Я читаю книгу.", metadata={})
     out = transform([doc])
@@ -43,12 +49,11 @@ def test_annotates_with_parsed_patterns() -> None:
         "accusative_case",
         "verb_imperfective",
     ]
-    # Used the configured haiku model.
-    assert client.messages.calls[0]["model"].startswith("claude-haiku")
+    assert client.chat.completions.calls[0]["model"] == "gpt-4o-mini"
 
 
 def test_caps_at_five_tags() -> None:
-    payload = '["a","b","c","d","e","f","g"]'
+    payload = '{"patterns": ["a","b","c","d","e","f","g"]}'
     client = _FakeClient(payload)
     transform = PatternAnnotate(llm=client)
     doc = Document(text="Привіт", metadata={})
@@ -57,18 +62,19 @@ def test_caps_at_five_tags() -> None:
 
 
 def test_skips_nodes_with_existing_patterns() -> None:
-    client = _FakeClient('["should_not_be_used"]')
+    client = _FakeClient('{"patterns": ["should_not_be_used"]}')
     transform = PatternAnnotate(llm=client)
     doc = Document(
         text="Привіт", metadata={"patterns": ["preserved_tag"]}
     )
     out = transform([doc])
     assert out[0].metadata["patterns"] == ["preserved_tag"]
-    assert client.messages.calls == []  # no LLM call
+    assert client.chat.completions.calls == []  # no LLM call
 
 
-def test_handles_extra_prose_around_json_array() -> None:
-    payload = "Sure! Here are the tags:\n[\"nominative_case\"]\nDone."
+def test_handles_top_level_array_fallback() -> None:
+    """Some models ignore the json_object wrapper and return a bare array."""
+    payload = '["nominative_case"]'
     client = _FakeClient(payload)
     transform = PatternAnnotate(llm=client)
     doc = Document(text="Привіт", metadata={})

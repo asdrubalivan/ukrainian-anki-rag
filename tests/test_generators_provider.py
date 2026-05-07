@@ -12,7 +12,7 @@ from src.providers.generators import GeneratorsProvider
 
 
 class _NoKeyConfigProvider(Provider):
-    """Override Config so anthropic_api_key is unset."""
+    """Override Config so openai_api_key is unset."""
 
     def __init__(self, data_dir: Path) -> None:
         super().__init__()
@@ -21,7 +21,7 @@ class _NoKeyConfigProvider(Provider):
     @provide(scope=Scope.APP)
     def config(self) -> Config:
         return Config(
-            anthropic_api_key=None,
+            openai_api_key=None,
             data_dir=self._data_dir,
         )
 
