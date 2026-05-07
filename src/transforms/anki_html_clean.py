@@ -23,6 +23,13 @@ class AnkiHtmlClean(TransformComponent):
     mutated.
     """
 
+    @classmethod
+    def class_name(cls) -> str:
+        # Distinct class_name → distinct IngestionCache key. Without this
+        # override every TransformComponent hashes identically and a
+        # downstream transform sees the cached output of an upstream one.
+        return "AnkiHtmlClean"
+
     def __call__(
         self, nodes: Sequence[BaseNode], **kwargs: Any
     ) -> Sequence[BaseNode]:

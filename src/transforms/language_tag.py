@@ -21,6 +21,10 @@ class LanguageTag(TransformComponent):
     likewise dropped.
     """
 
+    @classmethod
+    def class_name(cls) -> str:
+        return "LanguageTag"
+
     def __call__(
         self, nodes: Sequence[BaseNode], **kwargs: Any
     ) -> Sequence[BaseNode]:

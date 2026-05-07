@@ -43,6 +43,10 @@ class PatternAnnotate(TransformComponent):
     model: str = PATTERN_MODEL
     max_tags: int = MAX_TAGS
 
+    @classmethod
+    def class_name(cls) -> str:
+        return "PatternAnnotate"
+
     def __call__(
         self, nodes: Sequence[BaseNode], **kwargs: Any
     ) -> Sequence[BaseNode]:
